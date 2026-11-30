@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cubo Rubik 3D</title>
+<style>
+:root{--bg:#f4f4f6;--fg:#1b1b1f;--btn:#ffffff;--bd:#c9c9d1;--acc:#2a6df4;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15151a;--fg:#f0f0f4;--btn:#24242c;--bd:#3a3a46;--acc:#6b9bff}}
+:root[data-theme="dark"]{--bg:#15151a;--fg:#f0f0f4;--btn:#24242c;--bd:#3a3a46;--acc:#6b9bff}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1{font-size:1.3rem;text-align:center;margin:14px 8px 2px}
+p.t{text-align:center;margin:0 8px 6px;font-size:.9rem;opacity:.75}
+#stage{height:58vh;min-height:340px;perspective:900px;touch-action:none;cursor:grab;overflow:hidden;
+display:flex;align-items:center;justify-content:center}
+#world{width:0;height:0;transform-style:preserve-3d;transform:rotateX(-25deg) rotateY(-35deg)}
+.cubie{position:absolute;left:-30px;top:-30px;width:60px;height:60px;transform-style:preserve-3d;transition:transform .28s ease}
+.f{position:absolute;width:60px;height:60px;box-sizing:border-box;border:3px solid #111;border-radius:9px;
+backface-visibility:hidden;box-shadow:inset 0 0 8px rgba(0,0,0,.25)}
+#ui{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:6px 12px 14px}
+button,label{font:inherit;padding:10px 16px;border-radius:10px;border:1px solid var(--bd);background:var(--btn);color:var(--fg)}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+label{display:flex;align-items:center;gap:6px}
+</style>
+</head>
+<body>
+<h1>Cubo Rubik 3D</h1>
+<p class="t">Arrastra con el dedo para girarlo</p>
+<div id="stage"><div id="world"></div></div>
+<div id="ui">
+<button class="p" id="mez">Mezclar</button>
+<button id="rei">Reiniciar</button>
+<label><input type="checkbox" id="inv"> Sentido inverso</label>
+<div id="mv" style="display:contents"></div>
+</div>
+<script>
+const S=60, world=document.getElementById('world');
+const FACES=[
+ ['rotateY(90deg)',c=>c.p[0]==1,'#d62828'],
+ ['rotateY(-90deg)',c=>c.p[0]==-1,'#f77f00'],
+ ['rotateX(90deg)',c=>c.p[1]==-1,'#f5f5f5'],
+ ['rotateX(-90deg)',c=>c.p[1]==1,'#fcd116'],
+ ['',c=>c.p[2]==1,'#2a9d3f'],
+ ['rotateY(180deg)',c=>c.p[2]==-1,'#1d5fd1']];
+let cubies=[], busy=false;
+const I=()=>[[1,0,0],[0,1,0],[0,0,1]];
+function place(c){
+ const r=c.r,p=c.p;
+ c.el.style.transform=`matrix3d(${r[0][0]},${r[1][0]},${r[2][0]},0,${r[0][1]},${r[1][1]},${r[2][1]},0,${r[0][2]},${r[1][2]},${r[2][2]},0,${p[0]*S},${p[1]*S},${p[2]*S},1)`;
+}
+function build(){
+ world.innerHTML='';cubies=[];
+ for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
+  const c={p:[x,y,z],r:I(),el:document.createElement('div')};
+  c.el.className='cubie';
+  FACES.forEach(([t,test,col])=>{
+   const f=document.createElement('div');f.className='f';
+   f.style.transform=`${t} translateZ(${S/2}px)`;
+   f.style.background=test(c)?col:'#111';
+   c.el.appendChild(f);
+  });
+  world.appendChild(c.el);cubies.push(c);place(c);
+ }
+}
+const mul=(A,B)=>A.map((_,i)=>B[0].map((_,j)=>A[i][0]*B[0][j]+A[i][1]*B[1][j]+A[i][2]*B[2][j]));
+function rotMat(a,s){
+ if(a==0)return [[1,0,0],[0,0,-s],[0,s,0]];
+ if(a==1)return [[0,0,s],[0,1,0],[-s,0,0]];
+ return [[0,-s,0],[s,0,0],[0,0,1]];
+}
+function move(a,layer,s){
+ const R=rotMat(a,s);
+ cubies.filter(c=>c.p[a]==layer).forEach(c=>{
+  c.p=R.map(row=>Math.round(row[0]*c.p[0]+row[1]*c.p[1]+row[2]*c.p[2]));
+  c.r=mul(R,c.r);place(c);
+ });
+}
+const MOVES={R:[0,1],L:[0,-1],U:[1,-1],D:[1,1],F:[2,1],B:[2,-1]};
+const mv=document.getElementById('mv');
+Object.keys(MOVES).forEach(k=>{
+ const b=document.createElement('button');b.textContent=k;
+ b.onclick=()=>{if(busy)return;busy=true;
+  const [a,l]=MOVES[k];move(a,l,document.getElementById('inv').checked?-1:1);
+  setTimeout(()=>busy=false,300);};
+ mv.appendChild(b);
+});
+document.getElementById('mez').onclick=()=>{
+ if(busy)return;busy=true;
+ const keys=Object.keys(MOVES);
+ for(let i=0;i<20;i++)setTimeout(()=>{
+  const [a,l]=MOVES[keys[Math.floor(Math.random()*6)]];
+  move(a,l,Math.random()<.5?1:-1);
+ },i*320);
+ setTimeout(()=>busy=false,20*320);
+};
+document.getElementById('rei').onclick=()=>{busy=false;build();};
+let rx=-25,ry=-35,drag=false,lx=0,ly=0;
+const stage=document.getElementById('stage');
+stage.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;stage.setPointerCapture(e.pointerId);});
+stage.addEventListener('pointermove',e=>{
+ if(!drag)return;
+ ry+=(e.clientX-lx)*.5;rx-=(e.clientY-ly)*.5;lx=e.clientX;ly=e.clientY;
+ world.style.transform=`rotateX(${rx}deg) rotateY(${ry}deg)`;
+});
+['pointerup','pointercancel'].forEach(t=>stage.addEventListener(t,()=>drag=false));
+build();
+</script>
+</body>
+</html>
